@@ -88,11 +88,16 @@ func (r Runner) Generate(ctx context.Context, op catalog.Operation, values map[s
 		return result, err
 	}
 	r.noteLabel("Creating "+op.Kind+" project…", "Creating project…")
+	const checkLibrary = "request was not retried. Check My Library (https://magichour.ai/my-library) on the same account before running the command again"
 	if err := r.Client.Do(ctx, http.MethodPost, op.Path, body, &result); err != nil {
-		return result, fmt.Errorf("create project: %w; request was not retried", err)
+		var apiErr *api.Error
+		if errors.As(err, &apiErr) && apiErr.Status >= 400 && apiErr.Status < 500 && apiErr.Status != http.StatusRequestTimeout {
+			return result, fmt.Errorf("create project: %w; request was not retried", err)
+		}
+		return result, fmt.Errorf("create project: %w; %s", err, checkLibrary)
 	}
 	if result.ID == "" {
-		return result, fmt.Errorf("create response did not include a project ID; request was not retried")
+		return result, fmt.Errorf("create response did not include a project ID; %s", checkLibrary)
 	}
 	result.Status = "queued"
 	r.noteLabel("Created "+op.Kind+" project "+result.ID, "Created project "+result.ID)
