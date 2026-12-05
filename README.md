@@ -73,7 +73,7 @@ mh login
 Approve the request in your browser. The CLI saves an API key for later commands.
 If the browser does not open, visit the URL printed in your terminal.
 
-To paste an existing [API key](https://magichour.ai/developer), run
+To paste an existing [API key](https://magichour.ai/developer?tab=api-keys), run
 `mh login --interactive`. Your input is hidden. For scripts and agents, set
 `MAGIC_HOUR_API_KEY`; it takes precedence over a saved key. You can also pipe a
 key from a secret manager into `mh login --key-stdin`.
