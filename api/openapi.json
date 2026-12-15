@@ -8195,6 +8195,7 @@
                     "enum": [
                       "default",
                       "minimax-h3",
+                      "kling-4.5-preview",
                       "kling-4.0",
                       "kling-3.0",
                       "ltx-2.5",
@@ -9054,6 +9055,7 @@
                     "enum": [
                       "default",
                       "minimax-h3",
+                      "kling-4.5-preview",
                       "kling-4.0",
                       "kling-3.0",
                       "ltx-2.5",
