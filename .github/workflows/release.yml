@@ -69,16 +69,16 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
     env:
       RELEASE_VERSION: ${{ needs.release.outputs.version }}
       PACKAGE_NAME: ${{ contains(needs.release.outputs.version, '-') && 'mh-dev' || 'mh' }}
     steps:
       - name: Mint tap token
         id: tap-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.GH_APP_MH_RELEASER_CLIENT_ID }}
-          private-key: ${{ secrets.GH_APP_MH_RELEASER_PRIVATE_KEY }}
           owner: magichourhq
           repositories: homebrew-tap
           permission-contents: write
@@ -135,16 +135,16 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
     env:
       RELEASE_VERSION: ${{ needs.release.outputs.version }}
       PACKAGE_NAME: ${{ contains(needs.release.outputs.version, '-') && 'mh-dev' || 'mh' }}
     steps:
       - name: Mint bucket token
         id: bucket-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.GH_APP_MH_RELEASER_CLIENT_ID }}
-          private-key: ${{ secrets.GH_APP_MH_RELEASER_PRIVATE_KEY }}
           owner: magichourhq
           repositories: scoop-bucket
           permission-contents: write
