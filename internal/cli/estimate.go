@@ -60,6 +60,7 @@ func estimateCommand(media string) *cobra.Command {
 		flags.String("model", "", "Video model")
 		flags.String("resolution", "", "Output resolution")
 		flags.Bool("audio", false, "Include generated audio")
+		flags.String("mode", "", "Character replace mode: replace or animate")
 		flags.Bool("has-video-reference", false, "The request uses a video reference")
 		cmd.MarkFlagRequired("end-seconds")
 	case "audio":
