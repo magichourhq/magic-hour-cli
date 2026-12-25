@@ -112,8 +112,10 @@ func newProgress(w io.Writer, title string) (func(string, string), func(error)) 
 		}
 		if message != "" {
 			mark := "✓"
-			if strings.HasPrefix(message, "Poll failed") {
+			if strings.HasPrefix(message, "Poll failed") || strings.HasPrefix(message, "Download failed") {
 				mark = "!"
+			} else if strings.HasPrefix(next, "Download failed") {
+				mark = "✗"
 			}
 			complete(mark)
 		}
