@@ -34,7 +34,7 @@ func Key() (string, error) {
 	if key := strings.TrimSpace(cfg.APIKey); key != "" {
 		return key, nil
 	}
-	return "", fmt.Errorf("missing API key; run mh login or set MAGIC_HOUR_API_KEY")
+	return "", fmt.Errorf("missing API key; run mh login or set MAGIC_HOUR_API_KEY (create a key at https://magichour.ai/developer?tab=api-keys)")
 }
 
 func Path() (string, error) {
