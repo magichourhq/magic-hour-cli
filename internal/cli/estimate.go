@@ -24,7 +24,10 @@ func estimateCommand(media string) *cobra.Command {
 			}
 			flags := cmd.Flags()
 			query := url.Values{}
-			cmd.LocalNonPersistentFlags().Visit(func(flag *pflag.Flag) {
+			cmd.LocalNonPersistentFlags().VisitAll(func(flag *pflag.Flag) {
+				if !flag.Changed {
+					return
+				}
 				name := strings.ReplaceAll(flag.Name, "-", "_")
 				if name == "count" {
 					name = "image_count"
