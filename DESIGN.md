@@ -78,11 +78,12 @@ polling, and download through the shared runner. By default it waits and downloa
 `--no-wait` returns the project ID and type immediately; `--no-download` waits but
 returns output URLs instead of downloading.
 
-Support composition through explicit stdin flags such as `--image -`:
+Support composition through explicit stdin flags such as `--image -`.
+This example uses the current CLI syntax and spends credits on two projects.
 
 ```sh
 mh image generate --prompt "A mountain landscape" --no-download --format json |
-  mh video from-image --image - --prompt "Slow camera pan"
+  mh video generate --image - --prompt "Slow camera pan"
 ```
 
 The machine-readable result must carry project identity, media type, and output

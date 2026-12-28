@@ -143,25 +143,47 @@ request without calling the API or checking local input files.
 
 ## Manage projects
 
+If you already have a project ID, skip this command. It spends credits to
+create a new image and prints the project ID without waiting for the result.
+
 ```sh
 mh image generate --prompt 'A mountain landscape' --no-wait --format json
-mh image wait PROJECT_ID
-mh image download PROJECT_ID --output landscape.png
-mh image get PROJECT_ID --format json
-mh image delete PROJECT_ID
-mh video get PROJECT_ID
-mh video wait PROJECT_ID
-mh video download PROJECT_ID
-mh video delete PROJECT_ID
-mh audio get PROJECT_ID
-mh audio wait PROJECT_ID
-mh audio download PROJECT_ID
-mh audio delete PROJECT_ID
 ```
 
-`wait` checks for completion but does not download. `download` requires a
-completed project. `delete` takes effect immediately. Use `--timeout` to set a
-command time limit.
+Save the `id` from the JSON response. To resume later, set
+`MAGIC_HOUR_IMAGE_PROJECT_ID` to that ID in your shell. Start with an unused
+output filename.
+
+```sh
+mh image wait "$MAGIC_HOUR_IMAGE_PROJECT_ID" &&
+  mh image download "$MAGIC_HOUR_IMAGE_PROJECT_ID" --output recovered-landscape.png &&
+  mh image get "$MAGIC_HOUR_IMAGE_PROJECT_ID" --format json
+```
+
+For an existing video or audio project, set the matching variable to its own
+ID and run the corresponding block. `wait` checks for completion. `download`
+saves the finished file. Use `--timeout` to set a command time limit.
+
+```sh
+mh video get "$MAGIC_HOUR_VIDEO_PROJECT_ID" &&
+  mh video wait "$MAGIC_HOUR_VIDEO_PROJECT_ID" &&
+  mh video download "$MAGIC_HOUR_VIDEO_PROJECT_ID"
+```
+
+```sh
+mh audio get "$MAGIC_HOUR_AUDIO_PROJECT_ID" &&
+  mh audio wait "$MAGIC_HOUR_AUDIO_PROJECT_ID" &&
+  mh audio download "$MAGIC_HOUR_AUDIO_PROJECT_ID"
+```
+
+### Delete a project
+
+Deletion takes effect immediately. Check the project ID and save any files
+you want to keep before running one of these commands.
+
+- `mh image delete "$MAGIC_HOUR_IMAGE_PROJECT_ID"`
+- `mh video delete "$MAGIC_HOUR_VIDEO_PROJECT_ID"`
+- `mh audio delete "$MAGIC_HOUR_AUDIO_PROJECT_ID"`
 
 ## Chain commands
 
