@@ -46,7 +46,7 @@ func New(version string) *cobra.Command {
 	for _, media := range []string{"image", "video", "audio"} {
 		groups[media].AddCommand(estimateCommand(media))
 	}
-	root.AddCommand(&cobra.Command{Use: "schema [group command]", Short: "Print generated command definitions as JSON", Args: func(cmd *cobra.Command, args []string) error {
+	root.AddCommand(&cobra.Command{Use: "schema [group command]", Short: "Print command schemas as JSON (try mh schema image edit)", Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) != 0 && len(args) != 2 {
 			return fmt.Errorf("usage: mh schema [group command]")
 		}

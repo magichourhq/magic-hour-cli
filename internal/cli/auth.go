@@ -22,7 +22,7 @@ func addAuth(root *cobra.Command) {
 }
 
 func loginCommand() *cobra.Command {
-	login := &cobra.Command{Use: "login", Short: "Log in through your browser", Args: cobra.NoArgs}
+	login := &cobra.Command{Use: "login", Short: "Log in via browser or save a key with --key-stdin", Args: cobra.NoArgs}
 	interactive := login.Flags().BoolP("interactive", "i", false, "Paste an API key instead of using your browser")
 	keyStdin := login.Flags().Bool("key-stdin", false, "Read an API key from stdin")
 	login.RunE = func(cmd *cobra.Command, args []string) error {
@@ -81,7 +81,7 @@ func loginCommand() *cobra.Command {
 }
 
 func whoamiCommand() *cobra.Command {
-	return &cobra.Command{Use: "whoami", Short: "Show the account for the active API key", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+	return &cobra.Command{Use: "whoami", Short: "Show the account for MAGIC_HOUR_API_KEY or the saved key", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
 		key, err := config.Key()
 		if err != nil {
 			return err
