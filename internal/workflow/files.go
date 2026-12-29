@@ -34,8 +34,11 @@ func inspectInput(value, expected string) (local bool, kind string, err error) {
 		return false, expected, nil
 	}
 	info, e := os.Stat(value)
-	if os.IsNotExist(e) && (strings.HasPrefix(value, "api-assets/") || strings.HasPrefix(value, "image/") || strings.HasPrefix(value, "video/") || strings.HasPrefix(value, "audio/")) {
-		return false, expected, nil
+	if prefix, _, hasSlash := strings.Cut(value, "/"); os.IsNotExist(e) && hasSlash {
+		switch prefix {
+		case "api-assets", "user-assets", "saved-items", "image", "video", "audio":
+			return false, expected, nil
+		}
 	}
 	if e != nil {
 		return false, "", fmt.Errorf("read input %s: %w", value, e)
