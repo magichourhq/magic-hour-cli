@@ -114,7 +114,9 @@ func (c *Client) Transfer(ctx context.Context, method, address string, input io.
 		return fmt.Errorf("asset %s failed for host %s", method, u.Host)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	// Asset downloads request the entire file.
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 ||
+		(output != nil && resp.StatusCode == http.StatusPartialContent) {
 		return fmt.Errorf("asset %s returned HTTP %d", method, resp.StatusCode)
 	}
 	if output != nil {
