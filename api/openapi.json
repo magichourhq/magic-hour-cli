@@ -156,7 +156,7 @@
                             "spending_limit_reached"
                           ],
                           "example": "active",
-                          "description": "State of Auto Reload on the account.\n- `disabled`: off or never set up.\n- `active`: on, with no refill processing or blocked.\n- `auto_reload_pending`: a refill is processing. Check again shortly.\n- `payment_failed`: the last refill failed and Auto Reload is paused. In [Developer Billing](https://magichour.ai/developer?tab=analytics-billing), update the payment method in Auto Reload and turn it back on.\n- `spending_limit_reached`: the monthly limit blocked the last refill.\n\nAfter an `insufficient_credits` rejection, resubmit the same request once `credits` covers its `credits_required`. If the rejection omits that field, estimate the same request first."
+                          "description": "State of Auto Reload on the account.\n- `disabled`: off or never set up.\n- `active`: on, with no refill processing or blocked.\n- `auto_reload_pending`: a refill is processing. Check again shortly.\n- `payment_failed`: the last refill failed and Auto Reload is paused. In [Developer Billing](https://magichour.ai/developer?tab=analytics-billing), update the payment method in Auto Reload and turn it back on.\n- `spending_limit_reached`: the monthly limit blocked the last refill.\n\nAfter an `insufficient_credits` rejection, resubmit the same request, including any `model` and `resolution` from the rejection, once `credits` covers its `credits_required`. If the rejection omits that field, estimate the same request first."
                         }
                       },
                       "required": [
@@ -464,7 +464,7 @@
           {
             "name": "model",
             "in": "query",
-            "description": "The `model` of the create request. Used by `ai-image-generator`, `ai-image-editor`. Omit it or pass `default` to price the model the create request uses for your plan.",
+            "description": "The `model` of the create request. Used by `ai-image-generator`, `ai-image-editor`. Omit it or pass `default` for your plan's default model. For `ai-image-editor`, that can overestimate the charge, so name a model.",
             "schema": {
               "type": "string",
               "example": "nano-banana-2.1"
@@ -676,7 +676,7 @@
     },
     "/v1/estimate/video": {
       "get": {
-        "description": "Get the credits a video create request charges when it is submitted. Pass `tool` and `end_seconds`. For `ai-ugc-ad`, the estimate requires a specific `model` and `resolution` even when the create request can use defaults. For `audio-to-video` and `ai-video-upscaler`, `resolution` is required. Match the settings you plan to use for creation. Tools billed per frame charge an estimate at submission, assuming 30 fps for an uploaded video, and settle to the frames that render. Does not create a project or spend credits. It prices the fields passed here. It does not check whether your plan allows the request, your balance or the rest of the create request.",
+        "description": "Get the credits a video create request charges when it is submitted. Pass `tool` and `end_seconds`. For `ai-ugc-ad`, the estimate requires a specific `model` and `resolution` even when the create request can use defaults. For `audio-to-video` and `ai-video-upscaler`, `resolution` is required. Match the settings you plan to use for creation. For `image-to-video` and `text-to-video`, send the returned `model` and `resolution` in the create request to keep this price, because buying credits or changing plans can change the defaults. Tools billed per frame charge an estimate at submission, assuming 30 fps for an uploaded video, and settle to the frames that render. Does not create a project or spend credits. It prices the fields passed here. It does not check whether your plan allows the request, your balance or the rest of the create request.",
         "summary": "Estimate video credits",
         "tags": [
           "Video Projects"
@@ -790,6 +790,16 @@
                       "type": "integer",
                       "description": "Credits a create request with these fields charges.",
                       "example": 150
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `estimated_credits`. Only returned for `image-to-video` and `text-to-video`.",
+                      "example": "ltx-2.5"
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `estimated_credits`. Only returned for `image-to-video` and `text-to-video`.",
+                      "example": "480p"
                     }
                   },
                   "required": [
@@ -1852,7 +1862,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -1860,7 +1878,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2204,7 +2222,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -2212,7 +2238,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2518,7 +2544,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -2526,7 +2560,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2877,7 +2911,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -2885,7 +2927,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -3285,7 +3327,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -3293,7 +3343,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -3520,7 +3570,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -3528,7 +3586,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -3922,7 +3980,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -3930,7 +3996,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -4049,7 +4115,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiTalkingPhoto.generate(\n  {\n    assets: {\n      audioFilePath: \"/path/to/1234.mp3\",\n      imageFilePath: \"/path/to/1234.png\",\n    },\n    endSeconds: 5.0,\n    name: \"Talking Photo image\",\n    startSeconds: 0.0,\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiTalkingPhoto.generate(\n  {\n    assets: {\n      audioFilePath: \"/path/to/1234.mp3\",\n      imageFilePath: \"/path/to/1234.png\",\n    },\n    endSeconds: 5.0,\n    name: \"My Talking Photo video\",\n    resolution: \"480p\",\n    startSeconds: 0.0,\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -4281,7 +4347,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -4289,7 +4363,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -4708,7 +4782,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -4716,7 +4798,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -4835,7 +4917,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiVideoEditor.generate(\n  {\n    assets: { videoFilePath: \"/path/to/1234.mp4\" },\n    endSeconds: 5.0,\n    name: \"My Video Editor video\",\n    startSeconds: 0.0,\n    style: { prompt: \"Change the car color to blue\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiVideoEditor.generate(\n  {\n    assets: { videoFilePath: \"/path/to/1234.mp4\" },\n    endSeconds: 5.0,\n    model: \"ltx-2.5\",\n    name: \"My Video Editor video\",\n    resolution: \"480p\",\n    startSeconds: 0.0,\n    style: { prompt: \"Change the car color to blue\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -5125,7 +5207,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -5133,7 +5223,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -5483,7 +5573,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -5491,7 +5589,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -5827,7 +5925,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -5835,7 +5941,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -6367,7 +6473,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -6375,7 +6489,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -6494,7 +6608,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.animation.generate(\n  {\n    assets: {\n      audioFilePath: \"/path/to/1234.mp3\",\n      audioSource: \"file\",\n      imageFilePath: \"/path/to/1234.png\",\n    },\n    endSeconds: 5.0,\n    fps: 12.0,\n    height: 512,\n    name: \"Animation video\",\n    style: {\n      artStyle: \"Painterly Illustration\",\n      cameraEffect: \"Simple Zoom In\",\n      prompt: \"Cyberpunk city\",\n      promptType: \"custom\",\n      transitionSpeed: 5,\n    },\n    width: 512,\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.animation.generate(\n  {\n    assets: {\n      audioFilePath: \"/path/to/1234.mp3\",\n      audioSource: \"file\",\n      imageFilePath: \"/path/to/1234.png\",\n    },\n    endSeconds: 5.0,\n    fps: 12.0,\n    height: 512,\n    name: \"My Animation video\",\n    style: {\n      artStyle: \"Painterly Illustration\",\n      artStyleCustom: \"Watercolor painting with soft pastel colors\",\n      cameraEffect: \"Simple Zoom In\",\n      prompt: \"Cyberpunk city\",\n      promptType: \"custom\",\n      transitionSpeed: 5,\n    },\n    width: 512,\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -6740,7 +6854,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -6748,7 +6870,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -6867,7 +6989,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.audioToVideo.generate(\n  {\n    assets: {\n      audioFilePath: \"/path/to/1234.mp3\",\n      imageFilePath: \"/path/to/1234.png\",\n    },\n    endSeconds: 5.0,\n    name: \"Audio To Video video\",\n    resolution: \"480p\",\n    startSeconds: 0.0,\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.audioToVideo.generate(\n  {\n    assets: {\n      audioFilePath: \"/path/to/1234.mp3\",\n      imageFilePath: \"/path/to/1234.png\",\n    },\n    endSeconds: 5.0,\n    name: \"My Audio to Video video\",\n    resolution: \"480p\",\n    startSeconds: 0.0,\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -7155,7 +7277,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -7163,7 +7293,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -7282,7 +7412,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.autoSubtitleGenerator.generate(\n  {\n    assets: { videoFilePath: \"/path/to/1234.mp4\" },\n    endSeconds: 5.0,\n    name: \"Auto Subtitle video\",\n    startSeconds: 0.0,\n    style: { template: \"karaoke\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.autoSubtitleGenerator.generate(\n  {\n    assets: { videoFilePath: \"/path/to/1234.mp4\" },\n    endSeconds: 5.0,\n    name: \"My Auto Subtitle video\",\n    startSeconds: 0.0,\n    style: { template: \"karaoke\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -7595,7 +7725,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -7603,7 +7741,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -7722,7 +7860,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.characterReplace.generate(\n  {\n    assets: {\n      imageFilePath: \"/path/to/5678.png\",\n      videoFilePath: \"/path/to/1234.mp4\",\n    },\n    endSeconds: 5.0,\n    name: \"My Character Replace video\",\n    resolution: \"480p\",\n    startSeconds: 0.0,\n    style: { mode: \"replace\", selectionMode: \"auto\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.characterReplace.generate(\n  {\n    assets: {\n      imageFilePath: \"/path/to/5678.png\",\n      videoFilePath: \"/path/to/1234.mp4\",\n    },\n    endSeconds: 5.0,\n    model: \"wan-animate\",\n    name: \"My Character Replace video\",\n    resolution: \"480p\",\n    startSeconds: 0.0,\n    style: { mode: \"replace\", selectionMode: \"auto\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -8048,7 +8186,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -8056,7 +8202,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -8175,7 +8321,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.faceSwap.generate(\n  {\n    assets: {\n      faceSwapMode: \"all-faces\",\n      imageFilePath: \"image/id/1234.png\",\n      videoFilePath: \"/path/to/1234.mp4\",\n      videoSource: \"file\",\n    },\n    endSeconds: 5.0,\n    name: \"Face Swap video\",\n    startSeconds: 0.0,\n    style: { version: \"default\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.faceSwap.generate(\n  {\n    assets: {\n      faceSwapMode: \"all-faces\",\n      imageFilePath: \"/path/to/1234.png\",\n      videoFilePath: \"/path/to/1234.mp4\",\n      videoSource: \"file\",\n    },\n    endSeconds: 5.0,\n    name: \"My Face Swap video\",\n    resolution: \"480p\",\n    startSeconds: 0.0,\n    style: { version: \"default\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -8298,7 +8444,7 @@
                       "4k"
                     ],
                     "example": "480p",
-                    "description": "If you omit the resolution and legacy quality settings, the API uses `720p` for models that support it and the lowest supported resolution for other models. On Free before a qualifying credit pack purchase or successful Auto Reload, omitting `model` or setting it to `default` uses `480p` instead.\nIf you select a model, specify a resolution your account and model support, such as `480p` for `ltx-2.5`.\n\n* **`gemini-omni-1.2`**: Supports 360p, 720p, 1080p, 4k.\n* **`happywan`**: Supports 480p, 720p, 1080p.\n* **`kling-2.6`**: Supports 720p, 1080p.\n* **`kling-3.0`**: Supports 720p, 1080p, 4k.\n* **`kling-4.0`**: Supports 720p, 1080p.\n* **`kling-4.5-preview`**: Supports 480p, 1080p.\n* **`ltx-2.5`**: Supports 480p, 720p, 1080p.\n* **`minimax-h3`**: Supports 480p, 720p, 1080p.\n* **`seedance-1.5`**: Supports 480p, 720p, 1080p.\n* **`seedance-2.0`**: Supports 480p, 720p, 1080p, 4k.\n* **`seedance-2.0-fast`**: Supports 480p, 720p.\n* **`seedance-2.0-mini`**: Supports 480p, 720p.\n* **`seedance-2.5`**: Supports 480p, 720p, 1080p, 4k.\n* **`veo3.1`**: Supports 720p, 1080p.\n* **`veo3.1-lite`**: Supports 720p, 1080p.\n* **`wan-2.2`**: Supports 480p, 720p, 1080p.\n* **`wan-3.0`**: Supports 480p, 720p, 1080p.\n"
+                    "description": "If you omit the resolution and legacy quality settings, the API uses `720p` for models that support it and the lowest supported resolution for other models. On Free before a qualifying credit pack purchase or successful Auto Reload, the API uses `480p` instead. Estimates and `insufficient_credits` responses include the priced `model` and `resolution`. Send both in the create request to keep that price after buying credits.\n\n* **`gemini-omni-1.2`**: Supports 360p, 720p, 1080p, 4k.\n* **`happywan`**: Supports 480p, 720p, 1080p.\n* **`kling-2.6`**: Supports 720p, 1080p.\n* **`kling-3.0`**: Supports 720p, 1080p, 4k.\n* **`kling-4.0`**: Supports 720p, 1080p.\n* **`kling-4.5-preview`**: Supports 480p, 1080p.\n* **`ltx-2.5`**: Supports 480p, 720p, 1080p.\n* **`minimax-h3`**: Supports 480p, 720p, 1080p.\n* **`seedance-1.5`**: Supports 480p, 720p, 1080p.\n* **`seedance-2.0`**: Supports 480p, 720p, 1080p, 4k.\n* **`seedance-2.0-fast`**: Supports 480p, 720p.\n* **`seedance-2.0-mini`**: Supports 480p, 720p.\n* **`seedance-2.5`**: Supports 480p, 720p, 1080p, 4k.\n* **`veo3.1`**: Supports 720p, 1080p.\n* **`veo3.1-lite`**: Supports 720p, 1080p.\n* **`wan-2.2`**: Supports 480p, 720p, 1080p.\n* **`wan-3.0`**: Supports 480p, 720p, 1080p.\n"
                   },
                   "audio": {
                     "type": "boolean",
@@ -8482,7 +8628,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -8490,7 +8644,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -8609,7 +8763,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.imageToVideo.generate(\n  {\n    assets: { imageFilePath: \"/path/to/1234.png\" },\n    endSeconds: 5.0,\n    name: \"Image To Video video\",\n    resolution: \"480p\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.imageToVideo.generate(\n  {\n    assets: { imageFilePath: \"/path/to/1234.png\" },\n    audio: true,\n    endSeconds: 5.0,\n    model: \"ltx-2.5\",\n    name: \"My Image to Video video\",\n    resolution: \"480p\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -8900,7 +9054,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -8908,7 +9070,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -9027,7 +9189,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.lipSync.generate(\n  {\n    assets: {\n      audioFilePath: \"/path/to/1234.mp3\",\n      videoFilePath: \"/path/to/1234.mp4\",\n      videoSource: \"file\",\n    },\n    endSeconds: 5.0,\n    maxFpsLimit: 12.0,\n    name: \"Lip Sync video\",\n    startSeconds: 0.0,\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.lipSync.generate(\n  {\n    assets: {\n      audioFilePath: \"/path/to/1234.mp3\",\n      videoFilePath: \"/path/to/1234.mp4\",\n      videoSource: \"file\",\n    },\n    endSeconds: 5.0,\n    maxFpsLimit: 12.0,\n    name: \"My Lip Sync video\",\n    resolution: \"480p\",\n    startSeconds: 0.0,\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -9123,7 +9285,7 @@
                       "4k"
                     ],
                     "example": "480p",
-                    "description": "If you omit the resolution and legacy quality settings, the API uses `720p` for models that support it and the lowest supported resolution for other models. On Free before a qualifying credit pack purchase or successful Auto Reload, omitting `model` or setting it to `default` uses `480p` instead.\nIf you select a model, specify a resolution your account and model support, such as `480p` for `ltx-2.5`.\n\n* **`gemini-omni-1.2`**: Supports 360p, 720p, 1080p, 4k.\n* **`happywan`**: Supports 480p, 720p, 1080p.\n* **`kling-2.6`**: Supports 720p, 1080p.\n* **`kling-3.0`**: Supports 720p, 1080p, 4k.\n* **`kling-4.0`**: Supports 720p, 1080p.\n* **`kling-4.5-preview`**: Supports 480p, 1080p.\n* **`ltx-2.5`**: Supports 480p, 720p, 1080p.\n* **`minimax-h3`**: Supports 480p, 720p, 1080p.\n* **`seedance-1.5`**: Supports 480p, 720p, 1080p.\n* **`seedance-2.0`**: Supports 480p, 720p, 1080p, 4k.\n* **`seedance-2.0-fast`**: Supports 480p, 720p.\n* **`seedance-2.0-mini`**: Supports 480p, 720p.\n* **`seedance-2.5`**: Supports 480p, 720p, 1080p, 4k.\n* **`veo3.1`**: Supports 720p, 1080p.\n* **`veo3.1-lite`**: Supports 720p, 1080p.\n* **`wan-2.2`**: Supports 480p, 720p, 1080p.\n* **`wan-3.0`**: Supports 480p, 720p, 1080p.\n"
+                    "description": "If you omit the resolution and legacy quality settings, the API uses `720p` for models that support it and the lowest supported resolution for other models. On Free before a qualifying credit pack purchase or successful Auto Reload, the API uses `480p` instead. Estimates and `insufficient_credits` responses include the priced `model` and `resolution`. Send both in the create request to keep that price after buying credits.\n\n* **`gemini-omni-1.2`**: Supports 360p, 720p, 1080p, 4k.\n* **`happywan`**: Supports 480p, 720p, 1080p.\n* **`kling-2.6`**: Supports 720p, 1080p.\n* **`kling-3.0`**: Supports 720p, 1080p, 4k.\n* **`kling-4.0`**: Supports 720p, 1080p.\n* **`kling-4.5-preview`**: Supports 480p, 1080p.\n* **`ltx-2.5`**: Supports 480p, 720p, 1080p.\n* **`minimax-h3`**: Supports 480p, 720p, 1080p.\n* **`seedance-1.5`**: Supports 480p, 720p, 1080p.\n* **`seedance-2.0`**: Supports 480p, 720p, 1080p, 4k.\n* **`seedance-2.0-fast`**: Supports 480p, 720p.\n* **`seedance-2.0-mini`**: Supports 480p, 720p.\n* **`seedance-2.5`**: Supports 480p, 720p, 1080p, 4k.\n* **`veo3.1`**: Supports 720p, 1080p.\n* **`veo3.1-lite`**: Supports 720p, 1080p.\n* **`wan-2.2`**: Supports 480p, 720p, 1080p.\n* **`wan-3.0`**: Supports 480p, 720p, 1080p.\n"
                   },
                   "model": {
                     "default": "default",
@@ -9354,7 +9516,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -9362,7 +9532,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -9481,7 +9651,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.textToVideo.generate(\n  {\n    aspectRatio: \"16:9\",\n    endSeconds: 5.0,\n    name: \"Text To Video video\",\n    resolution: \"480p\",\n    style: { prompt: \"a dog running\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.textToVideo.generate(\n  {\n    aspectRatio: \"16:9\",\n    audio: true,\n    endSeconds: 5.0,\n    model: \"ltx-2.5\",\n    name: \"My Text to Video video\",\n    resolution: \"480p\",\n    style: { prompt: \"a dog running\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -10236,7 +10406,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -10244,7 +10422,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -10363,7 +10541,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.videoToVideo.generate(\n  {\n    assets: { videoFilePath: \"/path/to/1234.mp4\", videoSource: \"file\" },\n    endSeconds: 5.0,\n    fpsResolution: \"HALF\",\n    name: \"Video To Video video\",\n    startSeconds: 0.0,\n    style: {\n      artStyle: \"3D Render\",\n      model: \"default\",\n      prompt: \"string\",\n      promptType: \"default\",\n      version: \"default\",\n    },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.videoToVideo.generate(\n  {\n    assets: { videoFilePath: \"/path/to/1234.mp4\", videoSource: \"file\" },\n    endSeconds: 5.0,\n    fps: 30.0,\n    fpsResolution: \"HALF\",\n    height: 704,\n    name: \"My Video to Video video\",\n    startSeconds: 0.0,\n    style: {\n      artStyle: \"3D Render\",\n      model: \"default\",\n      prompt: \"A cinematic scene with warm lighting\",\n      promptType: \"default\",\n      version: \"default\",\n    },\n    width: 1024,\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -10620,7 +10798,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -10628,7 +10814,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -10855,7 +11041,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -10863,7 +11057,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -11176,7 +11370,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -11184,7 +11386,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -11303,7 +11505,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiClothesChanger.generate(\n  {\n    assets: {\n      garmentFilePath: \"/path/to/outfit.png\",\n      garmentType: \"upper_body\",\n      personFilePath: \"/path/to/model.png\",\n    },\n    name: \"Clothes Changer image\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiClothesChanger.generate(\n  {\n    assets: {\n      garmentFilePath: \"/path/to/outfit.png\",\n      garmentType: \"entire_outfit\",\n      personFilePath: \"/path/to/model.png\",\n    },\n    name: \"My Clothes Changer image\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -11645,7 +11847,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -11653,7 +11863,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -11772,7 +11982,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiFaceEditor.generate(\n  {\n    assets: { imageFilePath: \"/path/to/1234.png\" },\n    name: \"Face Editor image\",\n    style: {\n      enhanceFace: false,\n      eyeGazeHorizontal: 0.0,\n      eyeGazeVertical: 0.0,\n      eyeOpenRatio: 0.0,\n      eyebrowDirection: 0.0,\n      headPitch: 0.0,\n      headRoll: 0.0,\n      headYaw: 0.0,\n      lipOpenRatio: 0.0,\n      mouthGrim: 0.0,\n      mouthPositionHorizontal: 0.0,\n      mouthPositionVertical: 0.0,\n      mouthPout: 0.0,\n      mouthPurse: 0.0,\n      mouthSmile: 0.0,\n    },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiFaceEditor.generate(\n  {\n    assets: { imageFilePath: \"/path/to/1234.png\" },\n    name: \"My Face Editor image\",\n    style: {\n      enhanceFace: false,\n      eyeGazeHorizontal: 0.0,\n      eyeGazeVertical: 0.0,\n      eyeOpenRatio: 0.0,\n      eyebrowDirection: 0.0,\n      headPitch: 0.0,\n      headRoll: 0.0,\n      headYaw: 0.0,\n      lipOpenRatio: 0.0,\n      mouthGrim: 0.0,\n      mouthPositionHorizontal: 0.0,\n      mouthPositionVertical: 0.0,\n      mouthPout: 0.0,\n      mouthPurse: 0.0,\n      mouthSmile: 0.0,\n    },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -11986,7 +12196,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -11994,7 +12212,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -12113,7 +12331,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiGifGenerator.generate(\n  {\n    name: \"Ai Gif gif\",\n    style: { prompt: \"Cute dancing cat, pixel art\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiGifGenerator.generate(\n  {\n    name: \"My AI GIF gif\",\n    outputFormat: \"gif\",\n    style: { prompt: \"Cute dancing cat, pixel art\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -12205,7 +12423,7 @@
                       "nano-banana",
                       "nano-banana-2"
                     ],
-                    "description": "The AI model to use for image editing. Each model has different capabilities and costs.\n\n**Models:**\n- `default` - Use the model we recommend, which will change over time. This is recommended unless you need a specific model. This is the default behavior.\n- `flux-2-klein` - from 5 credits/image\n  - Supported resolutions: 640px, 1k, 2k\n  - Available for tiers: free, creator, pro, business\n  - Max additional input images: 5\n- `flux-3-klein` - from 5 credits/image\n  - Supported resolutions: 640px, 1k, 2k\n  - Available for tiers: free, creator, pro, business\n  - Max additional input images: 1\n- `gpt-image-2` - from 50 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `gpt-image-2.5-flare` - from 100 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `krea-2` - from 10 credits/image\n  - Supported resolutions: 640px, 1k\n  - Available for tiers: free, creator, pro, business\n  - Max additional input images: 1\n- `nano-banana` - from 50 credits/image\n  - Supported resolutions: 640px, 1k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `nano-banana-2` - from 100 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `nano-banana-2-lite` - from 50 credits/image\n  - Supported resolutions: 640px, 1k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `nano-banana-2.1` - from 50 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `nano-banana-3` - from 50 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `nano-banana-pro` - from 150 credits/image\n  - Supported resolutions: 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `qwen-edit` - from 10 credits/image\n  - Supported resolutions: 640px, 1k, 2k\n  - Available for tiers: free, creator, pro, business\n  - Max additional input images: 2\n- `qwen-image-2.1` - from 10 credits/image\n  - Supported resolutions: 640px, 1k, 2k\n  - Available for tiers: free, creator, pro, business\n  - Max additional input images: 2\n- `seedream-v4` - from 40 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `seedream-v4.5` - from 50 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `seedream-v5-flash` - from 30 credits/image\n  - Supported resolutions: 640px, 1k, 2k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `seedream-v5-pro` - from 75 credits/image\n  - Supported resolutions: 640px, 1k, 2k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n",
+                    "description": "The AI model to use for image editing. Each model has different capabilities and costs.\n\n**Models:**\n- `default` - Use the model we recommend, which will change over time. This is recommended unless you need a specific model. This is the default behavior. Paid requests with more than 3 input images or a saved item use `nano-banana`.\n- `flux-2-klein` - from 5 credits/image\n  - Supported resolutions: 640px, 1k, 2k\n  - Available for tiers: free, creator, pro, business\n  - Max additional input images: 5\n- `flux-3-klein` - from 5 credits/image\n  - Supported resolutions: 640px, 1k, 2k\n  - Available for tiers: free, creator, pro, business\n  - Max additional input images: 1\n- `gpt-image-2` - from 50 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `gpt-image-2.5-flare` - from 100 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `krea-2` - from 10 credits/image\n  - Supported resolutions: 640px, 1k\n  - Available for tiers: free, creator, pro, business\n  - Max additional input images: 1\n- `nano-banana` - from 50 credits/image\n  - Supported resolutions: 640px, 1k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `nano-banana-2` - from 100 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `nano-banana-2-lite` - from 50 credits/image\n  - Supported resolutions: 640px, 1k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `nano-banana-2.1` - from 50 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `nano-banana-3` - from 50 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `nano-banana-pro` - from 150 credits/image\n  - Supported resolutions: 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `qwen-edit` - from 10 credits/image\n  - Supported resolutions: 640px, 1k, 2k\n  - Available for tiers: free, creator, pro, business\n  - Max additional input images: 2\n- `qwen-image-2.1` - from 10 credits/image\n  - Supported resolutions: 640px, 1k, 2k\n  - Available for tiers: free, creator, pro, business\n  - Max additional input images: 2\n- `seedream-v4` - from 40 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `seedream-v4.5` - from 50 credits/image\n  - Supported resolutions: 640px, 1k, 2k, 4k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `seedream-v5-flash` - from 30 credits/image\n  - Supported resolutions: 640px, 1k, 2k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n- `seedream-v5-pro` - from 75 credits/image\n  - Supported resolutions: 640px, 1k, 2k\n  - Available for tiers: creator, pro, business\n  - Max additional input images: 9\n",
                     "example": "flux-2-klein"
                   },
                   "aspect_ratio": {
@@ -12416,7 +12634,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -12424,7 +12650,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -12543,7 +12769,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiImageEditor.generate(\n  {\n    assets: { imageFilePaths: [\"/path/to/1234.png\", \"/path/to/1235.png\"] },\n    name: \"Ai Image Editor image\",\n    style: { prompt: \"Give me sunglasses\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiImageEditor.generate(\n  {\n    aspectRatio: \"1:1\",\n    assets: { imageFilePaths: [\"/path/to/1234.png\", \"/path/to/1235.png\"] },\n    imageCount: 1.0,\n    model: \"flux-2-klein\",\n    name: \"My AI Image Editor image\",\n    resolution: \"640px\",\n    style: { prompt: \"Give me sunglasses\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -12756,7 +12982,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -12764,7 +12998,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -12883,7 +13117,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiHeadshotGenerator.generate(\n  {\n    assets: { imageFilePath: \"/path/to/1234.png\" },\n    name: \"Ai Headshot image\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiHeadshotGenerator.generate(\n  {\n    assets: { imageFilePath: \"/path/to/1234.png\" },\n    name: \"My AI Headshot image\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -13206,7 +13440,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -13214,7 +13456,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -13333,7 +13575,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiImageGenerator.generate(\n  {\n    aspectRatio: \"1:1\",\n    imageCount: 1,\n    model: \"default\",\n    name: \"My Ai Image image\",\n    resolution: \"640px\",\n    style: { prompt: \"Cool image\", tool: \"ai-anime-generator\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiImageGenerator.generate(\n  {\n    aspectRatio: \"1:1\",\n    imageCount: 1,\n    model: \"z-image-turbo\",\n    name: \"My AI Image image\",\n    resolution: \"640px\",\n    style: { prompt: \"Cool image\", tool: \"ai-anime-generator\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -13578,7 +13820,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -13586,7 +13836,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -13705,7 +13955,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiImageUpscaler.generate(\n  {\n    assets: { imageFilePath: \"/path/to/1234.png\" },\n    name: \"Image Upscaler image\",\n    scaleFactor: 2.0,\n    style: { mode: \"balanced\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiImageUpscaler.generate(\n  {\n    assets: { imageFilePath: \"/path/to/1234.png\" },\n    name: \"My Image Upscaler image\",\n    scaleFactor: 2.0,\n    style: { mode: \"preserve\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -14022,7 +14272,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -14030,7 +14288,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -14356,7 +14614,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -14364,7 +14630,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -14483,7 +14749,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiQrCodeGenerator.generate(\n  {\n    content: \"https://magichour.ai\",\n    name: \"Qr Code image\",\n    style: { artStyle: \"Watercolor\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.aiQrCodeGenerator.generate(\n  {\n    content: \"https://magichour.ai\",\n    name: \"My QR Code image\",\n    style: { artStyle: \"Watercolor\" },\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -14705,7 +14971,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -14713,7 +14987,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -14832,7 +15106,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.bodySwap.generate(\n  {\n    assets: {\n      personFilePath: \"/path/to/person.png\",\n      sceneFilePath: \"/path/to/scene.png\",\n    },\n    name: \"My Body Swap image\",\n    resolution: \"640px\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.bodySwap.generate(\n  {\n    assets: {\n      personFilePath: \"/path/to/1234.png\",\n      sceneFilePath: \"/path/to/5678.png\",\n    },\n    name: \"My Body Swap image\",\n    resolution: \"640px\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -15097,7 +15371,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -15105,7 +15387,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -15224,7 +15506,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.faceSwapPhoto.generate(\n  {\n    assets: {\n      faceSwapMode: \"all-faces\",\n      sourceFilePath: \"/path/to/1234.png\",\n      targetFilePath: \"/path/to/1234.png\",\n    },\n    name: \"Face Swap image\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.faceSwapPhoto.generate(\n  {\n    assets: {\n      faceSwapMode: \"all-faces\",\n      sourceFilePath: \"/path/to/1234.png\",\n      targetFilePath: \"/path/to/1234.png\",\n    },\n    name: \"My Face Swap image\",\n    resolution: \"640px\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -15289,12 +15571,12 @@
                       "1k",
                       "2k"
                     ],
-                    "description": "1k and 2k require a paid account. This setting overrides `max_resolution`.",
+                    "description": "Use `640px` or omit all size settings for Qwen Image 2.1. It keeps the body image's shape with a 640px long edge. In group photos it targets the largest detected person, and other people may also change. `1k` and `2k` use Qwen Edit and require a paid account.",
                     "example": "640px"
                   },
                   "max_resolution": {
                     "type": "integer",
-                    "description": "Deprecated: use `resolution`. Still accepted as a larger-dimension cap, limited by your plan (up to 2048px). Ignored when `resolution` is provided.",
+                    "description": "Deprecated: use `resolution`. Still accepted with Qwen Edit as a larger-dimension cap, limited by your plan (up to 2048px). Ignored when `resolution` is provided.",
                     "deprecated": true
                   },
                   "assets": {
@@ -15449,7 +15731,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -15457,7 +15747,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -15783,7 +16073,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -15791,7 +16089,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -15910,7 +16208,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.imageBackgroundRemover.generate(\n  {\n    assets: {\n      backgroundImageFilePath: \"/path/to/1234.png\",\n      imageFilePath: \"/path/to/1234.png\",\n    },\n    name: \"Background Remover image\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.imageBackgroundRemover.generate(\n  {\n    assets: {\n      backgroundImageFilePath: \"/path/to/1234.png\",\n      imageFilePath: \"/path/to/1234.png\",\n    },\n    name: \"My Background Remover image\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -16113,7 +16411,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -16121,7 +16427,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -16240,7 +16546,7 @@
           },
           {
             "lang": "javascript",
-            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.photoColorizer.generate(\n  {\n    assets: { imageFilePath: \"/path/to/1234.png\" },\n    name: \"Photo Colorizer image\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
+            "source": "import { Client } from \"magic-hour\";\n\nconst client = new Client({ token: process.env[\"MAGIC_HOUR_API_KEY\"] });\nconst res = await client.v1.photoColorizer.generate(\n  {\n    assets: { imageFilePath: \"/path/to/1234.png\" },\n    name: \"My Photo Colorizer image\",\n  },\n  {\n    waitForCompletion: true,\n    downloadOutputs: true,\n    downloadDirectory: \".\",\n  },\n);"
           },
           {
             "lang": "go",
@@ -16490,7 +16796,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -16498,7 +16812,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -16725,7 +17039,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -16733,7 +17055,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -17042,7 +17364,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -17050,7 +17380,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -17480,7 +17810,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -17488,7 +17826,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -19659,7 +19997,15 @@
                     },
                     "credits_required": {
                       "type": "number",
-                      "description": "Credits the request costs. Resubmit the same request once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                      "description": "Credits the request costs. Resubmit the same request, including any `model` and `resolution` from the rejection, once the account balance from `GET /v1/account` reaches this. Only present for `insufficient_credits`."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model used for `credits_required`. Send it back when you retry, because buying credits can change the default. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "description": "Resolution used for `credits_required`. Send it back with `model` when you retry to keep the quoted price. Only present for `insufficient_credits` on Text-to-Video and Image-to-Video."
                     },
                     "next_action": {
                       "type": "object",
@@ -19667,7 +20013,7 @@
                         "type",
                         "reason"
                       ],
-                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
+                      "description": "Recovery for `insufficient_credits` when an Auto Reload refill is processing, paused, or blocked by its monthly limit.\n\n- `check_balance`: A refill is processing. Check `GET /v1/account`.\n- `update_payment_method`: Open the billing link in `message`, update the payment method in Auto Reload, and turn it back on.\n- `buy_credits`: The monthly limit blocked this refill. Use the billing link in `message` to buy a one-time credit pack.\n\nResubmit the same request, including any `model` and `resolution` from the rejection, once `GET /v1/account` reports enough `credits` to cover the rejection's `credits_required`. If the rejection omits that field, estimate the same request first.",
                       "properties": {
                         "type": {
                           "type": "string",
