@@ -16,6 +16,13 @@ var extensions = map[string]string{
 	"mp3": "audio", "wav": "audio", "aac": "audio", "flac": "audio", "weba": "audio", "m4a": "audio", "opus": "audio", "ogg": "audio", "oga": "audio", "aiff": "audio", "amr": "audio",
 }
 
+func mediaKind(extension, expected string) string {
+	if expected == "audio" && extension == "webm" {
+		return "audio"
+	}
+	return extensions[extension]
+}
+
 // inspectInput distinguishes local files from URLs and durable API file paths.
 // All inputs are inspected before the first upload starts.
 func inspectInput(value, expected string) (local bool, kind string, err error) {
@@ -27,7 +34,8 @@ func inspectInput(value, expected string) (local bool, kind string, err error) {
 		if e != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil {
 			return false, "", fmt.Errorf("invalid media URL")
 		}
-		kind = extensions[strings.ToLower(strings.TrimPrefix(filepath.Ext(u.Path), "."))]
+		ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(u.Path), "."))
+		kind = mediaKind(ext, expected)
 		if expected != "media" && kind != "" && kind != expected {
 			return false, "", fmt.Errorf("expected %s input, URL has %s extension", expected, kind)
 		}
@@ -44,10 +52,7 @@ func inspectInput(value, expected string) (local bool, kind string, err error) {
 		return false, "", fmt.Errorf("input must be a nonempty regular file: %s", value)
 	}
 	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(value), "."))
-	kind = extensions[ext]
-	if expected == "audio" && ext == "webm" {
-		kind = "audio"
-	}
+	kind = mediaKind(ext, expected)
 	if kind == "" {
 		return false, "", fmt.Errorf("unsupported input extension .%s", ext)
 	}
