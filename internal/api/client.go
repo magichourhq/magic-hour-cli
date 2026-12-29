@@ -118,7 +118,10 @@ func (c *Client) Transfer(ctx context.Context, method, address string, input io.
 		return fmt.Errorf("asset %s returned HTTP %d", method, resp.StatusCode)
 	}
 	if output != nil {
-		_, err = io.Copy(output, resp.Body)
+		written, err := io.Copy(output, resp.Body)
+		if err == nil && written == 0 {
+			return fmt.Errorf("download returned no bytes")
+		}
 		return err
 	}
 	return nil
