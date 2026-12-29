@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -63,12 +64,17 @@ func (c *Client) Do(ctx context.Context, method, path string, body, result any) 
 		return fmt.Errorf("%s %s: %w", method, path, err)
 	}
 	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20+1))
-	if err != nil {
-		return err
-	}
-	if len(data) > 4<<20 {
+	const maxResponseSize = 4 << 20
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseSize+1))
+	if len(data) > maxResponseSize {
 		return fmt.Errorf("API response exceeds 4 MiB")
+	}
+	if err != nil {
+		if method == http.MethodGet && resp.StatusCode >= 200 && resp.StatusCode < 300 && errors.Is(err, io.ErrUnexpectedEOF) {
+			// Let status polling handle this like a dropped connection before headers.
+			return &url.Error{Op: method, URL: req.URL.EscapedPath(), Err: err}
+		}
+		return err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		e := &Error{Status: resp.StatusCode}
