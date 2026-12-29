@@ -31,9 +31,11 @@ func New(key string, version ...string) *Client {
 }
 
 type Error struct {
-	Status  int    `json:"status"`
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Status     int    `json:"status"`
+	Code       string `json:"code"`
+	Message    string `json:"message"`
+	Model      string `json:"model"`
+	Resolution string `json:"resolution"`
 }
 
 func (e *Error) Error() string { return fmt.Sprintf("API %d (%s): %s", e.Status, e.Code, e.Message) }

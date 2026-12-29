@@ -92,6 +92,12 @@ func (r Runner) Generate(ctx context.Context, op catalog.Operation, values map[s
 	if err := r.Client.Do(ctx, http.MethodPost, op.Path, body, &result); err != nil {
 		var apiErr *api.Error
 		if errors.As(err, &apiErr) && apiErr.Status >= 400 && apiErr.Status < 500 && apiErr.Status != http.StatusRequestTimeout {
+			if apiErr.Code == "insufficient_credits" && apiErr.Model != "" && apiErr.Resolution != "" {
+				return result, fmt.Errorf(
+					"create project: %w\nTo keep the quoted price, use --model %s --resolution %s. The request was not retried.",
+					err, apiErr.Model, apiErr.Resolution,
+				)
+			}
 			return result, fmt.Errorf("create project: %w; request was not retried", err)
 		}
 		return result, fmt.Errorf("create project: %w; %s", err, checkLibrary)
