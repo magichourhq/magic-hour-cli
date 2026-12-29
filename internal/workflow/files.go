@@ -11,7 +11,7 @@ import (
 )
 
 var extensions = map[string]string{
-	"png": "image", "jpg": "image", "jpeg": "image", "jfif": "image", "heic": "image", "heif": "image", "webp": "image", "avif": "image", "jp2": "image", "tiff": "image", "tif": "image", "bmp": "image",
+	"png": "image", "jpg": "image", "jpeg": "image", "jpe": "image", "jfif": "image", "heic": "image", "heif": "image", "webp": "image", "avif": "image", "jp2": "image", "tiff": "image", "tif": "image", "bmp": "image",
 	"mp4": "video", "m4v": "video", "mov": "video", "webm": "video",
 	"mp3": "audio", "wav": "audio", "aac": "audio", "flac": "audio", "weba": "audio", "m4a": "audio", "opus": "audio", "ogg": "audio", "oga": "audio", "aiff": "audio", "amr": "audio",
 }
