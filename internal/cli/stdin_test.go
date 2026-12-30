@@ -3,7 +3,10 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -22,11 +25,15 @@ func TestResolveStdinOnlyWhenExplicit(t *testing.T) {
 		t.Fatal(err)
 	}
 	values["image"] = []string{"-"}
-	input := `{"id":"job-1","type":"image","status":"complete","outputs":[{"url":"https://example.com/image.png","path":"/tmp/image.png","media_type":"image"}]}`
+	path := filepath.Join(t.TempDir(), "image.png")
+	if err := os.WriteFile(path, []byte("image"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	input := fmt.Sprintf(`{"id":"job-1","type":"image","status":"complete","outputs":[{"url":"https://example.com/image.png","path":%q,"media_type":"image"}]}`, path)
 	if err := resolveStdin(context.Background(), strings.NewReader(input), op, values); err != nil {
 		t.Fatal(err)
 	}
-	if values["image"][0] != "/tmp/image.png" {
+	if values["image"][0] != path {
 		t.Fatalf("expected downloaded path, got %q", values["image"][0])
 	}
 }

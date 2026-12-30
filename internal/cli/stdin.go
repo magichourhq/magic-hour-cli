@@ -5,6 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/magichourhq/magic-hour-cli/internal/catalog"
 	"github.com/magichourhq/magic-hour-cli/internal/workflow"
@@ -55,10 +60,7 @@ func resolveStdin(ctx context.Context, input io.Reader, op catalog.Operation, va
 	}
 	var refs []string
 	for _, output := range result.Outputs {
-		ref := output.Path
-		if ref == "" {
-			ref = output.URL
-		}
+		ref := pipedMedia(output)
 		if ref == "" {
 			return fmt.Errorf("stdin output has no path or URL")
 		}
@@ -74,6 +76,30 @@ func resolveStdin(ctx context.Context, input io.Reader, op catalog.Operation, va
 	}
 	values[field.Flag] = expanded
 	return nil
+}
+
+func pipedMedia(output workflow.Output) string {
+	if output.Path == "" {
+		return output.URL
+	}
+	// mh download records absolute paths. A different runner may only have the URL.
+	if output.URL == "" || !filepath.IsAbs(output.Path) {
+		return output.Path
+	}
+	if _, err := os.Stat(output.Path); !os.IsNotExist(err) {
+		return output.Path
+	}
+	address, err := url.Parse(output.URL)
+	if err != nil || address.Scheme != "https" || address.Hostname() == "" || address.User != nil || strings.ContainsRune(output.URL, ' ') {
+		return output.Path
+	}
+	if output.ExpiresAt != "" {
+		expiry, err := time.Parse(time.RFC3339, output.ExpiresAt)
+		if err != nil || !time.Now().Before(expiry) {
+			return output.Path
+		}
+	}
+	return output.URL
 }
 
 func readInput(ctx context.Context, input io.Reader, limit int64) ([]byte, error) {

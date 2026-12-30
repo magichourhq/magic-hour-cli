@@ -87,7 +87,7 @@ func configureOperation(cmd *cobra.Command, fields []catalog.Field, selectOperat
 	schemaOp := selectOperation(cmd)
 	schemaPath := schemaOp.Group + " " + schemaOp.Name
 	var dryRun bool
-	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Validate flags and print the request without API calls; local files are not checked")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Validate flags and print the request without API calls; local file contents are not checked")
 	for _, f := range fields {
 		help := strings.ReplaceAll(strings.SplitN(f.Help, "\n", 2)[0], "`", "'")
 		if strings.Contains(f.Help, "\n") {
