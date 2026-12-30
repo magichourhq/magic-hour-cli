@@ -58,6 +58,12 @@ func resolveStdin(ctx context.Context, input io.Reader, op catalog.Operation, va
 	if field.Type != "array" && len(result.Outputs) != 1 {
 		return fmt.Errorf("--%s expects one output; select a specific URL or path", field.Flag)
 	}
+	if field.Type == "array" {
+		// The piped outputs replace the single "-" among any explicit inputs.
+		if err := field.ValidateItemCount(len(values[field.Flag]) - 1 + len(result.Outputs)); err != nil {
+			return err
+		}
+	}
 	var refs []string
 	for _, output := range result.Outputs {
 		ref := pipedMedia(output)

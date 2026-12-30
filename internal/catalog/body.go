@@ -9,6 +9,14 @@ import (
 	"unicode/utf8"
 )
 
+// ValidateItemCount checks the bounds of an array before resolving individual files.
+func (f Field) ValidateItemCount(count int) error {
+	if count < f.MinItems || (f.MaxItems > 0 && count > f.MaxItems) {
+		return fmt.Errorf("--%s has an invalid number of items (min %d, max %d)", f.Flag, f.MinItems, f.MaxItems)
+	}
+	return nil
+}
+
 // Body validates flag values before uploads or generation can have side effects.
 // Only CLI defaults are materialized; unspecified optional fields stay omitted.
 func (op Operation) Body(values map[string][]string) (map[string]any, error) {
@@ -31,8 +39,8 @@ func (op Operation) Body(values map[string][]string) (map[string]any, error) {
 		}
 		var value any
 		if f.Type == "array" {
-			if len(v) < f.MinItems || (f.MaxItems > 0 && len(v) > f.MaxItems) {
-				return nil, fmt.Errorf("--%s has an invalid number of items (min %d, max %d)", f.Flag, f.MinItems, f.MaxItems)
+			if err := f.ValidateItemCount(len(v)); err != nil {
+				return nil, err
 			}
 			for _, item := range v {
 				if err := f.validateText(item); err != nil {
