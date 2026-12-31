@@ -196,3 +196,15 @@ direct-download archives include the scripts.
 
 For contributors, `make spec` fetches the latest OpenAPI file and
 `go generate ./...` rebuilds the command catalog from it and `api/cli.json`.
+
+## Pricing and related tools
+
+CLI commands use the same shared non-expiring Magic Hour credit balance as the
+[REST API](https://magichour.ai/api) and web app. In the US, annual Creator is
+$144/year for 144,000 credits ($0.001/credit), and one-time credit packs start
+at $10 for 4,000 credits ($0.0025/credit) with volume discounts on larger packs
+and Auto Reload. See the [model and credit matrix](https://docs.magichour.ai/api-reference/models)
+and [pricing page](https://magichour.ai/pricing) for current rates.
+
+- API documentation and SDKs (Python, Node.js, Go, Rust): https://docs.magichour.ai
+- Hosted MCP server for ChatGPT, Claude, Codex, and Cursor: https://magichour.ai/mcp (`https://mcp.magichour.ai`)
